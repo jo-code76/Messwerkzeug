@@ -1,0 +1,1433 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kanalnetz-Messwerkzeug</title>
+  <meta name="description" content="Kanallängen, KSDs und Styropor-Bedarf direkt auf PDF-Plänen messen" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Messwerkzeug" />
+  <link rel="preload" href="vendor/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <style>
+    /* ---------- Schrift (lokal, offline verfügbar) ---------- */
+    @font-face{font-family:'Archivo';font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;
+      src:url(vendor/fonts/archivo-latin.woff2) format('woff2-variations'),url(vendor/fonts/archivo-latin.woff2) format('woff2');
+      unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+    @font-face{font-family:'Archivo';font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;
+      src:url(vendor/fonts/archivo-latin-ext.woff2) format('woff2-variations'),url(vendor/fonts/archivo-latin-ext.woff2) format('woff2');
+      unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+    /* ---------- Gestaltungs-Tokens ---------- */
+    :root{
+      --paper:#e8ebee;        /* Arbeitsfläche (Zeichentisch) */
+      --grid:#cdd3da;         /* Punktraster */
+      --surface:#ffffff;
+      --surface-2:#f4f6f8;
+      --surface-3:#eaeef2;
+      --ink:#17212b;
+      --ink-2:#3d4855;
+      --muted:#6a7582;
+      --line:#e0e4e9;
+      --line-strong:#c9d0d8;
+      --tape:#f2b33d;         /* Maßband-Gelb, einziger Akzent */
+      --tape-deep:#b57d08;
+      --danger:#bf3a2f;
+      --ok:#15803d;
+      --r-sm:7px; --r-md:10px; --r-lg:14px;
+      --shadow-pop:0 1px 2px rgba(23,33,43,.06),0 14px 34px -10px rgba(23,33,43,.24);
+      --shadow-sheet:0 1px 2px rgba(23,33,43,.08),0 20px 44px -18px rgba(23,33,43,.28);
+      --toolbar-h:54px; --footer-h:50px; --side-w:330px;
+      --font:'Archivo',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+      --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    html,body{height:100%;margin:0;font-family:var(--font);font-size:13px;background:var(--paper);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+    button,select,input{font:inherit;color:inherit}
+    :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+    .app{height:100%;display:grid;grid-template-rows:var(--toolbar-h) 1fr var(--footer-h);grid-template-columns:1fr var(--side-w)}
+
+    /* ---------- Kopfleiste ---------- */
+    .topbar{grid-column:1/3;display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);z-index:20;overflow-x:auto;scrollbar-width:none}
+    .topbar::-webkit-scrollbar{display:none}
+    /* Titel und Symbol wie in der Ausgangsversion */
+    .brand{display:inline-flex;align-items:center;gap:9px;margin-right:14px;white-space:nowrap;font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:18px;font-weight:850;letter-spacing:.01em;color:#182230}
+    .brand::before{content:"";flex:none;width:10px;height:26px;border-radius:999px;background:linear-gradient(180deg,#2563eb,#7eb6d9);box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+
+    .btn,.select,.input{height:32px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 10px;outline-offset:2px}
+    .btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;user-select:none;white-space:nowrap;font-weight:550;transition:background-color .12s,border-color .12s,color .12s}
+    .btn:hover{background:var(--surface-2);border-color:var(--line-strong)}
+    .btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+    .btn.primary:hover{background:#2a3643;border-color:#2a3643}
+    .btn.primary svg{width:15px;height:15px}
+    .btn.danger-solid{background:var(--danger);border-color:var(--danger);color:#fff}
+    .btn.danger-solid:hover{background:#a5312a;border-color:#a5312a}
+
+    .dropdown-wrap{position:relative;display:inline-flex;flex:none}
+    .dd-btn{border-color:transparent;background:transparent;padding:0 9px 0 11px;font-size:13.5px;color:var(--ink-2)}
+    .dd-btn::after{content:"";width:10px;height:10px;background:currentColor;opacity:.55;-webkit-mask:var(--chev) center/10px no-repeat;mask:var(--chev) center/10px no-repeat;transition:transform .16s ease}
+    .dd-btn:hover{background:var(--surface-2);border-color:transparent;color:var(--ink)}
+    .dd-btn.active-dropdown{background:var(--surface-3);color:var(--ink);box-shadow:inset 0 -2px 0 var(--tape)}
+    .dd-btn.active-dropdown::after{transform:rotate(180deg)}
+    .grow{flex:1}
+
+    /* ---------- Auswertungs-Menüs ---------- */
+    .dd-menu{position:fixed;top:0;left:0;z-index:2000;width:340px;max-width:calc(100vw - 16px);max-height:calc(100vh - 70px);overflow:auto;padding:6px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow-pop);
+      visibility:hidden;opacity:0;transform:translateY(-4px);transition:opacity .14s ease,transform .14s ease,visibility 0s linear .14s}
+    .dd-menu.open{visibility:visible;opacity:1;transform:none;transition-delay:0s}
+    .dd-scope{padding:9px 10px 4px;border-radius:var(--r-md)}
+    .dd-scope + .dd-scope{margin-top:6px}
+    .dd-scope.all{background:var(--surface-2)}
+    .dd-scope-title{margin:0 0 4px;font-size:12px;font-weight:650;color:var(--muted)}
+    .dd-sub{margin:8px 0 0;font-size:12px;font-weight:600;color:var(--ink-2)}
+    .dd-table{width:100%;border-collapse:collapse;font-size:13px}
+    .dd-table th,.dd-table td{padding:7px 0;border-bottom:1px solid var(--line)}
+    .dd-scope.all .dd-table th,.dd-scope.all .dd-table td{border-bottom-color:var(--surface-3)}
+    .dd-table tr:last-child th,.dd-table tr:last-child td{border-bottom:0}
+    .dd-table th{text-align:left;font-weight:500;color:var(--ink);line-height:1.3}
+    .dd-table td{text-align:right;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
+    .note{font-weight:400;font-size:12px;color:var(--muted)}
+    .styro-rounded{font-weight:700;color:var(--ink)}
+    .styro-exact{font-weight:400;color:var(--muted);margin-left:4px}
+
+    /* ---------- Arbeitsfläche ---------- */
+    .stage{position:relative;grid-column:1;grid-row:2;overflow:hidden;cursor:default;touch-action:none;
+      background-color:var(--paper);background-image:radial-gradient(var(--grid) 1px,transparent 1.3px);background-size:22px 22px}
+    .stage.dragover::after{content:"PDF hier ablegen";position:absolute;inset:14px;border:2px dashed var(--ink-2);border-radius:var(--r-lg);display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.72);font-size:15px;font-weight:650;color:var(--ink);z-index:30;pointer-events:none}
+    .empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5;pointer-events:none}
+    .empty svg{width:86px;height:104px;filter:drop-shadow(0 10px 18px rgba(23,33,43,.12))}
+    .empty strong{display:block;color:var(--ink);font-size:15px;font-weight:650}
+    .content{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:var(--shadow-sheet)}
+    .pdf-canvas{position:absolute;left:0;top:0;display:block}
+    .detail-canvas{position:absolute;left:0;top:0;z-index:1;pointer-events:none;display:block;transform-origin:0 0}
+    .overlay-canvas{position:absolute;left:0;top:0;z-index:2;pointer-events:none;display:block}
+
+    /* ---------- Fußleiste ---------- */
+    .footer{grid-column:1;grid-row:3;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--surface);border-top:1px solid var(--line);z-index:18;overflow:hidden}
+    .field{display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
+    .select{appearance:none;-webkit-appearance:none;min-width:84px;padding-right:28px;cursor:pointer;font-variant-numeric:tabular-nums;
+      background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%236a7582' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center/10px no-repeat}
+    .select:hover:not(:disabled){border-color:var(--line-strong)}
+    .select:disabled{opacity:.5;cursor:not-allowed}
+    #pageSelect{min-width:64px}
+    .input{width:64px;text-align:center;font-variant-numeric:tabular-nums}
+    .sep{width:1px;height:24px;background:var(--line);margin:0 2px;flex:none}
+    .footer-label{color:var(--muted);white-space:nowrap}
+    .active-group{--g:#9ca3af;display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);font-weight:600;white-space:nowrap;transition:background-color .15s,border-color .15s}
+    .active-group[data-mode="draw"],.active-group[data-mode="ksd"]{border-color:color-mix(in srgb,var(--g) 50%,var(--line));background:color-mix(in srgb,var(--g) 11%,#fff)}
+    .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+    .active-group .dot{background:var(--g)}
+    .status{display:flex;align-items:center;gap:8px;min-width:0;max-width:380px;font-size:12px;color:var(--muted);white-space:nowrap}
+    .status-file{overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .status-page{flex:none;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+    .file-input{display:none}
+
+    /* ---------- Seitenleiste ---------- */
+    .side{grid-column:2;grid-row:2/4;background:var(--surface);border-left:1px solid var(--line);overflow:auto;padding:14px 12px}
+    .panel-title{display:flex;align-items:center;gap:8px;margin:0 2px 10px;font-size:14px;font-weight:680;color:var(--ink)}
+    .count{min-width:22px;height:20px;padding:0 7px;border-radius:999px;background:var(--surface-3);color:var(--ink-2);font-size:12px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+    .path-list{display:flex;flex-direction:column;gap:3px}
+    .path-item{--c:#999;position:relative;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 8px 8px 17px;border:1px solid transparent;border-radius:var(--r-md);cursor:pointer;transition:background-color .1s,border-color .1s}
+    .path-item::before{content:"";position:absolute;left:7px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--c)}
+    .path-item:hover{background:var(--surface-2)}
+    .path-item.selected{background:color-mix(in srgb,var(--c) 13%,#fff);border-color:color-mix(in srgb,var(--c) 50%,#fff)}
+    .pi-title{font-size:13px;font-weight:600;color:var(--ink)}
+    .pi-num{color:var(--muted);font-weight:600;margin-right:3px;font-variant-numeric:tabular-nums}
+    .pi-meta{display:flex;align-items:center;gap:7px;margin-top:2px;font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+    .pi-ksd{padding:1px 7px;border-radius:999px;background:#e5f4ea;color:#166534;font-size:11px;font-weight:650}
+    .mini{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--muted);font-size:12px;font-weight:550;cursor:pointer;transition:color .1s,background-color .1s,border-color .1s}
+    .mini:hover{color:var(--danger);border-color:#efc4bf;background:#fdf3f2}
+    .path-empty{padding:16px 12px;border:1px dashed var(--line-strong);border-radius:var(--r-md);color:var(--muted);line-height:1.5}
+
+    /* ---------- Kontextmenü ---------- */
+    .ctx{position:fixed;z-index:1000;min-width:214px;padding:5px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-pop);transform-origin:0 0;animation:pop .12s ease-out}
+    @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+    .ctx-item{width:100%;height:32px;border:0;background:transparent;border-radius:8px;padding:0 10px;display:flex;align-items:center;gap:9px;text-align:left;font-size:13px;cursor:pointer}
+    .ctx-item:hover{background:var(--surface-2)}
+    .ctx-item.is-active{font-weight:650}
+    .ctx-item.is-active .ctx-check{margin-left:auto;width:12px;height:12px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+    .ctx-item[data-action="ksd"].is-active{color:var(--ok)}
+    .ctx-item[data-action="ksd"].is-active .ctx-check{background:var(--ok)}
+    .ksd-glyph{width:12px;height:5px;border-radius:1px;background:var(--ok);flex:none;margin:0 -1px}
+    .ctx-item.danger{color:var(--danger);font-weight:700}
+    .ctx-item kbd{margin-left:auto;padding:1px 6px;border:1px solid var(--line);border-radius:5px;background:var(--surface-2);color:var(--muted);font:600 11px var(--font)}
+    .ctx-sep{height:1px;background:var(--line);margin:4px 6px}
+
+    /* ---------- Rückfrage-Dialog ---------- */
+    .dialog{width:min(420px,calc(100vw - 32px));padding:0;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);box-shadow:var(--shadow-pop)}
+    .dialog[open]{animation:pop .14s ease-out}
+    .dialog::backdrop{background:rgba(23,33,43,.28)}
+    .dialog form{padding:20px 20px 16px}
+    .dialog h2{margin:0 0 8px;font-size:16px;font-weight:700}
+    .dialog p{margin:0 0 18px;color:var(--ink-2);line-height:1.5}
+    .dialog-actions{display:flex;justify-content:flex-end;gap:8px}
+
+    @media (max-width:900px){ .brand-text{display:none} :root{--side-w:270px} }
+    @media (prefers-reduced-motion:reduce){ *,*::before,*::after{transition:none!important;animation:none!important} }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="brand-text">Kanalnetz-Messung</span></div>
+
+    <div class="dropdown-wrap">
+      <button class="btn dd-btn" type="button" aria-expanded="false">Kanallängen</button>
+      <div class="dd-menu" role="dialog" aria-label="Kanallängen">
+        <section class="dd-scope page">
+          <h3 class="dd-scope-title">Aktuelles Blatt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">K100 gesamt</th><td data-stat="page.net.100"></td></tr>
+            <tr><th scope="row">K150 gesamt</th><td data-stat="page.net.150"></td></tr>
+            <tr><th scope="row">K200 gesamt</th><td data-stat="page.net.200"></td></tr>
+          </tbody></table>
+        </section>
+        <section class="dd-scope all">
+          <h3 class="dd-scope-title">Alle Blätter gesamt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">K100 gesamt</th><td data-stat="all.net.100"></td></tr>
+            <tr><th scope="row">K150 gesamt</th><td data-stat="all.net.150"></td></tr>
+            <tr><th scope="row">K200 gesamt</th><td data-stat="all.net.200"></td></tr>
+          </tbody></table>
+        </section>
+      </div>
+    </div>
+
+    <div class="dropdown-wrap">
+      <button class="btn dd-btn" type="button" aria-expanded="false">Thermacompact</button>
+      <div class="dd-menu" role="dialog" aria-label="Thermacompact">
+        <section class="dd-scope page">
+          <h3 class="dd-scope-title">Aktuelles Blatt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">Zuluft gesamt<br><span class="note">(inkl. KSD)</span></th><td data-stat="page.raw.zl"></td></tr>
+            <tr><th scope="row">Abluft gesamt<br><span class="note">(inkl. KSD)</span></th><td data-stat="page.raw.ab"></td></tr>
+          </tbody></table>
+        </section>
+        <section class="dd-scope all">
+          <h3 class="dd-scope-title">Alle Blätter gesamt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">Zuluft gesamt<br><span class="note">(inkl. KSD)</span></th><td data-stat="all.raw.zl"></td></tr>
+            <tr><th scope="row">Abluft gesamt<br><span class="note">(inkl. KSD)</span></th><td data-stat="all.raw.ab"></td></tr>
+          </tbody></table>
+        </section>
+      </div>
+    </div>
+
+    <div class="dropdown-wrap">
+      <button class="btn dd-btn" type="button" aria-expanded="false">Gesamtlänge</button>
+      <div class="dd-menu" role="dialog" aria-label="Gesamtlänge">
+        <section class="dd-scope page">
+          <h3 class="dd-scope-title">Aktuelles Blatt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">Gesamtlänge<br><span class="note">(inkl. KSD)</span></th><td data-stat="page.total"></td></tr>
+          </tbody></table>
+        </section>
+        <section class="dd-scope all">
+          <h3 class="dd-scope-title">Alle Blätter gesamt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">Gesamtlänge<br><span class="note">(inkl. KSD)</span></th><td data-stat="all.total"></td></tr>
+          </tbody></table>
+        </section>
+      </div>
+    </div>
+
+    <div class="dropdown-wrap">
+      <button class="btn dd-btn" type="button" aria-expanded="false">KSDs</button>
+      <div class="dd-menu" role="dialog" aria-label="KSDs">
+        <section class="dd-scope page">
+          <h3 class="dd-scope-title">Aktuelles Blatt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">KSD100</th><td data-stat="page.ksd.100" data-fmt="stk"></td></tr>
+            <tr><th scope="row">KSD150</th><td data-stat="page.ksd.150" data-fmt="stk"></td></tr>
+            <tr><th scope="row">KSD200</th><td data-stat="page.ksd.200" data-fmt="stk"></td></tr>
+          </tbody></table>
+        </section>
+        <section class="dd-scope all">
+          <h3 class="dd-scope-title">Alle Blätter gesamt</h3>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">KSD100</th><td data-stat="all.ksd.100" data-fmt="stk"></td></tr>
+            <tr><th scope="row">KSD150</th><td data-stat="all.ksd.150" data-fmt="stk"></td></tr>
+            <tr><th scope="row">KSD200</th><td data-stat="all.ksd.200" data-fmt="stk"></td></tr>
+          </tbody></table>
+        </section>
+      </div>
+    </div>
+
+    <div class="dropdown-wrap">
+      <button class="btn dd-btn" type="button" aria-expanded="false">Styropor</button>
+      <div class="dd-menu" role="dialog" aria-label="Styropor">
+        <section class="dd-scope page">
+          <h3 class="dd-scope-title">Aktuelles Blatt</h3>
+          <h4 class="dd-sub">Einfach unterlegt</h4>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">100er</th><td data-stat="page.styro.e100" data-fmt="styro" title="K100 gesamt + Anzahl KSD150"></td></tr>
+            <tr><th scope="row">150er</th><td data-stat="page.styro.e150" data-fmt="styro" title="K150 gesamt + Anzahl aller KSDs"></td></tr>
+            <tr><th scope="row">200er</th><td data-stat="page.styro.e200" data-fmt="styro" title="K200 gesamt + Anzahl KSD200"></td></tr>
+          </tbody></table>
+          <h4 class="dd-sub">Doppelt unterlegt</h4>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">100er</th><td data-stat="page.styro.d100" data-fmt="styro" title="K100 gesamt x 2 + Anzahl KSD150 x 2"></td></tr>
+            <tr><th scope="row">150er</th><td data-stat="page.styro.d150" data-fmt="styro" title="K150 gesamt x 2 + Anzahl aller KSDs x 2"></td></tr>
+            <tr><th scope="row">200er</th><td data-stat="page.styro.d200" data-fmt="styro" title="K200 gesamt x 2 + Anzahl KSD200 x 2"></td></tr>
+          </tbody></table>
+        </section>
+        <section class="dd-scope all">
+          <h3 class="dd-scope-title">Alle Blätter gesamt</h3>
+          <h4 class="dd-sub">Einfach unterlegt</h4>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">100er</th><td data-stat="all.styro.e100" data-fmt="styro" title="Alle Blätter: K100 gesamt + Anzahl KSD150, danach auf 10er aufgerundet"></td></tr>
+            <tr><th scope="row">150er</th><td data-stat="all.styro.e150" data-fmt="styro" title="Alle Blätter: K150 gesamt + Anzahl aller KSDs, danach auf 10er aufgerundet"></td></tr>
+            <tr><th scope="row">200er</th><td data-stat="all.styro.e200" data-fmt="styro" title="Alle Blätter: K200 gesamt + Anzahl KSD200, danach auf 10er aufgerundet"></td></tr>
+          </tbody></table>
+          <h4 class="dd-sub">Doppelt unterlegt</h4>
+          <table class="dd-table"><tbody>
+            <tr><th scope="row">100er</th><td data-stat="all.styro.d100" data-fmt="styro" title="Alle Blätter: K100 gesamt x 2 + Anzahl KSD150 x 2, danach auf 10er aufgerundet"></td></tr>
+            <tr><th scope="row">150er</th><td data-stat="all.styro.d150" data-fmt="styro" title="Alle Blätter: K150 gesamt x 2 + Anzahl aller KSDs x 2, danach auf 10er aufgerundet"></td></tr>
+            <tr><th scope="row">200er</th><td data-stat="all.styro.d200" data-fmt="styro" title="Alle Blätter: K200 gesamt x 2 + Anzahl KSD200 x 2, danach auf 10er aufgerundet"></td></tr>
+          </tbody></table>
+        </section>
+      </div>
+    </div>
+    <div class="grow"></div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="empty" id="empty">
+      <svg viewBox="0 0 86 104" aria-hidden="true">
+        <path d="M6 4h52l22 22v72a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#fff" stroke="#c9d0d8" stroke-width="1.5"/>
+        <path d="M58 4v20a2 2 0 0 0 2 2h20" fill="#f4f6f8" stroke="#c9d0d8" stroke-width="1.5"/>
+        <path d="M16 30h22l14 14v30" fill="none" stroke="#2f80c0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M16 86h18l12-12h22" fill="none" stroke="#cf5f57" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="48.6" y="52" width="6.8" height="13" rx="1" fill="#2f80c0"/>
+        <circle cx="16" cy="30" r="2.6" fill="#2f80c0"/><circle cx="68" cy="74" r="2.6" fill="#cf5f57"/>
+      </svg>
+      <div><strong>PDF per Drag &amp; Drop ablegen</strong>oder unten „PDF laden“ wählen</div>
+    </div>
+    <div class="content" id="content" hidden>
+      <canvas id="pdfCanvas" class="pdf-canvas"></canvas>
+    </div>
+    <canvas id="detailCanvas" class="detail-canvas" hidden></canvas>
+    <canvas id="overlayCanvas" class="overlay-canvas"></canvas>
+  </main>
+
+  <footer class="footer">
+    <button class="btn primary" id="btnPdf" type="button">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.5V2.5M4.8 5.6 8 2.4l3.2 3.2M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      PDF laden
+    </button>
+    <input id="pdfInput" class="file-input" type="file" accept="application/pdf,.pdf">
+    <label class="field">Maßstab
+      <select id="scaleSelect" class="select"><option>1:20</option><option>1:25</option><option>1:33</option><option selected>1:50</option><option>1:75</option><option>1:100</option><option>1:200</option><option value="custom">1: ___</option></select>
+    </label>
+    <input id="customScale" class="input" type="number" min="1" step="1" value="50" hidden title="Benutzerdefinierter Maßstab" aria-label="Benutzerdefinierter Maßstab">
+    <label class="field">Seite <select id="pageSelect" class="select" disabled></select></label>
+    <div class="sep"></div>
+    <span class="footer-label">Aktiv</span>
+    <div class="active-group" id="activeGroupBadge"><span class="dot"></span><span class="label"></span></div>
+    <div class="grow"></div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </footer>
+
+  <aside class="side">
+    <h2 class="panel-title">Pfadliste <span class="count" id="pathCount">0</span></h2>
+    <div id="pathList" class="path-list"></div>
+  </aside>
+</div>
+
+<div class="ctx" id="ctxMenu" role="menu" hidden></div>
+
+<dialog class="dialog" id="confirmDialog">
+  <form method="dialog">
+    <h2>Neue PDF laden?</h2>
+    <p id="confirmText"></p>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel" autofocus>Abbrechen</button>
+      <button class="btn danger-solid" value="ok">Laden und Messungen löschen</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+  // ============================================================
+  //  Konfiguration
+  // ============================================================
+  // PDF.js liegt im Paket (vendor/pdfjs) – kein externer Server nötig, funktioniert auch offline
+  const PDFJS_BASE = new URL('vendor/pdfjs/', location.href).href;
+
+  // Feste Messgruppen: air = Zuluft/Abluft, size = Kanalgröße (bestimmt auch die KSD-Größe)
+  const GROUPS = [
+    { id:'zl100', name:'Zuluft K100', air:'zl', size:'100', color:'#7eb6d9' },
+    { id:'zl150', name:'Zuluft K150', air:'zl', size:'150', color:'#2f80c0' },
+    { id:'zl200', name:'Zuluft K200', air:'zl', size:'200', color:'#1d4e89' },
+    { id:'ab100', name:'Abluft K100', air:'ab', size:'100', color:'#ee9b73' },
+    { id:'ab150', name:'Abluft K150', air:'ab', size:'150', color:'#cf5f57' },
+    { id:'ab200', name:'Abluft K200', air:'ab', size:'200', color:'#8f2f2d' }
+  ];
+  const GROUP_MAP = new Map(GROUPS.map(g=>[g.id,g]));
+  const groupById = id => GROUP_MAP.get(id) || GROUPS[0];
+
+  const DIRS = Array.from({length:8}, (_,i)=>({ x:Math.cos(i*Math.PI/4), y:Math.sin(i*Math.PI/4) }));
+  const KSD_LENGTH_M = 1.24;
+  const KSD_WIDTH_M  = 0.15;
+  const HIT = { point:8, ksdCenter:7, segment:10, ksdPad:4, boxDrag:4 };   // Bildschirm-Pixel
+  const ZOOM_MIN = .08, ZOOM_MAX = 8;
+  const COLOR_OK = '#16a34a', COLOR_BAD = '#ef4444', COLOR_MARQUEE = '#b57d08';
+  const UNDO_LIMIT = 100;
+
+  const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.userAgentData?.platform || navigator.platform || '');
+  const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const MAX_CANVAS_PIXELS = IS_IOS ? 16e6 : 50e6;   // Browser-Grenzen für sehr große Pläne (A1/A0)
+  const MAX_CANVAS_SIDE = 16384;
+
+  // ============================================================
+  //  Elemente & Zustand
+  // ============================================================
+  const $ = id => document.getElementById(id);
+  const el = {
+    stage:$('stage'), content:$('content'), empty:$('empty'), pdfCanvas:$('pdfCanvas'), detailCanvas:$('detailCanvas'), overlayCanvas:$('overlayCanvas'),
+    btnPdf:$('btnPdf'), pdfInput:$('pdfInput'), pageSelect:$('pageSelect'), scaleSelect:$('scaleSelect'), customScale:$('customScale'),
+    activeGroupBadge:$('activeGroupBadge'), pathList:$('pathList'), pathCount:$('pathCount'), ctxMenu:$('ctxMenu'), status:$('status'),
+    confirmDialog:$('confirmDialog'), confirmText:$('confirmText')
+  };
+  const ctxPdf = el.pdfCanvas.getContext('2d');
+  const ctxOv  = el.overlayCanvas.getContext('2d');
+
+  const state = {
+    pdf:null, page:null, pdfName:'', pageNum:1, pageCount:0, viewport:{width:0,height:0}, renderTask:null, dpr:1,
+    zoom:1, pan:{x:30,y:30},
+    activeGroup:'zl100', scaleDenom:50, mode:'select',
+    paths:[], currentPath:null, previewPoint:null,
+    selectedPathIds:[], selectedPointIndex:null, selectedKsd:null,
+    drag:null,                 // laufende Zieh-Aktion: pan | point | ksd | box
+    pendingBlankPoint:null, suppressNextClick:false, selectionDragged:false, spaceDown:false,
+    ksdHover:null, lastPathListIndex:null, scrollToSelection:false, lastClient:null,
+    undoStack:[], redoStack:[], nextId:1, nextKsdId:1
+  };
+
+  // ============================================================
+  //  PDF.js laden (Fehler sichtbar machen statt stillem Abbruch)
+  // ============================================================
+  let pdfjsLib = null;
+  const pdfjsReady = import(PDFJS_BASE + 'pdf.min.mjs')
+    .then(lib => { lib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.mjs'; pdfjsLib = lib; return lib; })
+    .catch(err => { console.error(err); setStatusText('PDF-Bibliothek konnte nicht geladen werden. Bitte Seite neu laden.'); return null; });
+
+  // ============================================================
+  //  Rückgängig / Wiederholen
+  // ============================================================
+  function snapshot(){
+    return structuredClone({
+      paths:state.paths, currentPath:state.currentPath, selectedPathIds:state.selectedPathIds,
+      selectedPointIndex:state.selectedPointIndex, selectedKsd:state.selectedKsd,
+      pageNum:state.pageNum, nextId:state.nextId, nextKsdId:state.nextKsdId
+    });
+  }
+  function pushUndo(snap = snapshot()){
+    state.undoStack.push(snap);
+    if(state.undoStack.length > UNDO_LIMIT) state.undoStack.shift();
+    state.redoStack.length = 0;
+  }
+  // Maßstab, Modus und aktive Gruppe sind Einstellungen und werden von Rückgängig nicht verstellt.
+  function restore(s){
+    state.paths = s.paths; state.currentPath = s.currentPath;
+    state.selectedPathIds = s.selectedPathIds; state.selectedPointIndex = s.selectedPointIndex; state.selectedKsd = s.selectedKsd;
+    state.nextId = s.nextId; state.nextKsdId = s.nextKsdId;
+    state.drag = null; state.previewPoint = null; state.ksdHover = null; state.pendingBlankPoint = null;
+    if(state.currentPath){ state.mode = 'draw'; state.activeGroup = state.currentPath.group; }
+    if(state.pdf && s.pageNum !== state.pageNum) goToPage(s.pageNum);   // zur Seite der Änderung springen
+    refresh(true);
+  }
+  function undo(){ if(!state.undoStack.length || state.drag) return; state.redoStack.push(snapshot()); restore(state.undoStack.pop()); }
+  function redo(){ if(!state.redoStack.length || state.drag) return; state.undoStack.push(snapshot()); restore(state.redoStack.pop()); }
+
+  // ============================================================
+  //  Formatierung
+  // ============================================================
+  const nf2 = new Intl.NumberFormat('de-DE', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const nf0 = new Intl.NumberFormat('de-DE', {maximumFractionDigits:0});
+  const round2 = v => Math.round(v*100)/100;
+  const fmtMeters = v => nf2.format(round2(v)) + ' m';
+  // Erst auf die angezeigten 2 Nachkommastellen runden, dann auf 10er aufrunden (verhindert 20,0000001 → 30)
+  const fmtStyro = v => `<span class="styro-rounded">${nf0.format(Math.ceil(round2(v)/10)*10)}</span><span class="styro-exact">(${nf2.format(round2(v))})</span>`;
+  const FORMATTERS = { m:fmtMeters, stk:v=>`${v} Stk.`, styro:fmtStyro };
+
+  // ============================================================
+  //  Längen & Geometrie
+  // ============================================================
+  // PDF-Punkte → Papiermaß → Realmaß über Maßstab (72 pt = 1 inch)
+  const pointsToMeters = pt => pt * state.scaleDenom * 0.0254 / 72;
+  const metersToPoints = m => m * 72 / (state.scaleDenom * 0.0254);
+  const calculateSegmentLength = (a,b) => pointsToMeters(Math.hypot(b.x-a.x, b.y-a.y));
+  const ksdsOf = path => (path.ksds ??= []);
+  const segLenM = (path,i) => calculateSegmentLength(path.points[i], path.points[i+1]);
+  function rawLength(path){
+    let sum = 0; const pts = path.points;
+    for(let i=1;i<pts.length;i++) sum += calculateSegmentLength(pts[i-1], pts[i]);
+    return sum;
+  }
+  const netLength = path => Math.max(0, rawLength(path) - ksdsOf(path).length*KSD_LENGTH_M);
+
+  // Alle Auswertungen in einem Durchlauf
+  function computeStats(paths){
+    const net = {'100':0,'150':0,'200':0}, ksd = {'100':0,'150':0,'200':0}, raw = {zl:0, ab:0};
+    for(const p of paths){
+      const g = groupById(p.group), r = rawLength(p), n = ksdsOf(p).length;
+      net[g.size] += Math.max(0, r - n*KSD_LENGTH_M);
+      raw[g.air]  += r;
+      ksd[g.size] += n;
+    }
+    const ksdAll = ksd['100'] + ksd['150'] + ksd['200'];
+    const e100 = net['100'] + ksd['150'], e150 = net['150'] + ksdAll, e200 = net['200'] + ksd['200'];
+    return { net, raw, ksd, total:raw.zl+raw.ab, styro:{ e100, e150, e200, d100:e100*2, d150:e150*2, d200:e200*2 } };
+  }
+
+  function projectOnSegment(p,a,b){
+    const vx=b.x-a.x, vy=b.y-a.y, l2=vx*vx+vy*vy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x-a.x)*vx + (p.y-a.y)*vy)/l2)) : 0;
+    const x=a.x+t*vx, y=a.y+t*vy;
+    return { t, x, y, d:Math.hypot(p.x-x, p.y-y) };
+  }
+  function snapPoint(prev, raw){
+    const dx=raw.x-prev.x, dy=raw.y-prev.y, dist=Math.hypot(dx,dy);
+    if(dist < .001) return {...prev};
+    let best=DIRS[0], bd=-Infinity;
+    for(const d of DIRS){ const dot=(dx*d.x + dy*d.y)/dist; if(dot>bd){ bd=dot; best=d; } }
+    return { x:prev.x+best.x*dist, y:prev.y+best.y*dist };
+  }
+  // Griffpunkt-Verschiebung: Endpunkte zum Nachbarn snappen, Mittelpunkte zu beiden angrenzenden Segmenten (45°-Raster)
+  function snapMovedPoint(path, index, raw){
+    const n = path.points.length;
+    if(n < 2) return raw;
+    if(index === 0) return snapPoint(path.points[1], raw);
+    if(index === n-1) return snapPoint(path.points[n-2], raw);
+    const prev=path.points[index-1], next=path.points[index+1], rx=next.x-prev.x, ry=next.y-prev.y;
+    let best=null, bestDist=Infinity;
+    for(const d1 of DIRS) for(const d2 of DIRS){
+      const den = d1.x*d2.y - d1.y*d2.x; if(Math.abs(den) < 1e-6) continue;
+      const t = (rx*d2.y - ry*d2.x)/den;
+      const cand = { x:prev.x+d1.x*t, y:prev.y+d1.y*t };
+      const dist = Math.hypot(cand.x-raw.x, cand.y-raw.y);
+      if(dist < bestDist){ bestDist=dist; best=cand; }
+    }
+    return best || snapPoint(prev, raw);
+  }
+  const isInsideWorld = p => p.x>=0 && p.y>=0 && p.x<=state.viewport.width && p.y<=state.viewport.height;
+
+  // ============================================================
+  //  KSD (Kanalschalldämpfer)
+  // ============================================================
+  function ksdTBounds(path, i){
+    const L = segLenM(path, i);
+    if(!(L > 0)) return {min:0, max:0, valid:false};
+    if(L < KSD_LENGTH_M) return {min:.5, max:.5, valid:false};
+    const m = KSD_LENGTH_M/2/L;
+    return {min:m, max:1-m, valid:true};
+  }
+  function ksdCenterMeters(path, seg, t){
+    let m = 0; for(let i=0;i<seg;i++) m += segLenM(path, i);
+    return m + t*segLenM(path, seg);
+  }
+  // Prüft eine Position: innerhalb des Segments und ohne Überlappung mit anderen KSDs
+  function evaluateKsdPlacement(path, seg, rawT, excludeId=null){
+    const b = ksdTBounds(path, seg);
+    const t = Math.max(b.min, Math.min(b.max, rawT));
+    if(!b.valid) return {t, valid:false};
+    const c = ksdCenterMeters(path, seg, t);
+    const overlap = ksdsOf(path).some(k => k.id!==excludeId && Math.abs(ksdCenterMeters(path, k.segmentIndex, k.t) - c) < KSD_LENGTH_M - 1e-6);
+    return {t, valid:!overlap};
+  }
+  function ksdPose(path, seg, t){
+    const pts = path.points, i = Math.max(0, Math.min(seg ?? 0, pts.length-2));
+    const a = pts[i], b = pts[i+1]; if(!a || !b) return null;
+    const tt = Math.max(0, Math.min(1, t ?? 0));
+    return { x:a.x+(b.x-a.x)*tt, y:a.y+(b.y-a.y)*tt, angle:Math.atan2(b.y-a.y, b.x-a.x) };
+  }
+  const getKsdPlacement = (path, ksd) => ksdPose(path, ksd.segmentIndex, ksd.t);
+  // Nach dem Verschieben eines Eckpunkts KSDs wieder in ihr Segment einpassen
+  function clampKsds(path){
+    for(const k of ksdsOf(path)){ const b = ksdTBounds(path, k.segmentIndex); k.t = Math.max(b.min, Math.min(b.max, k.t)); }
+  }
+  function addKsdAt(p){
+    const hit = findSegmentAt(p); if(!hit) return false;
+    const pl = evaluateKsdPlacement(hit.path, hit.segmentIndex, hit.t);
+    if(!pl.valid) return false;
+    pushUndo();
+    ksdsOf(hit.path).push({ id:state.nextKsdId++, segmentIndex:hit.segmentIndex, t:pl.t });
+    clearSelection(); updateKsdHover(p); refresh(true);
+    return true;
+  }
+  function deleteSelectedKsd(){
+    const sel = state.selectedKsd; if(!sel) return false;
+    const path = findPath(sel.pathId); if(!path) return false;
+    pushUndo();
+    path.ksds = ksdsOf(path).filter(k => k.id !== sel.ksdId);
+    clearSelection(); refresh(true);
+    return true;
+  }
+  function updateKsdHover(p){
+    const hit = findSegmentAt(p);
+    if(!hit){ state.ksdHover = null; return; }
+    const pl = evaluateKsdPlacement(hit.path, hit.segmentIndex, hit.t);
+    state.ksdHover = { pathId:hit.path.id, segmentIndex:hit.segmentIndex, t:pl.t, valid:pl.valid };
+  }
+
+  // ============================================================
+  //  Treffer-Tests
+  // ============================================================
+  const findPath = id => state.paths.find(p => p.id === id) || null;
+  const getPagePaths = () => state.paths.filter(p => (p.page ?? state.pageNum) === state.pageNum);
+  const getSelectedPaths = () => state.paths.filter(p => state.selectedPathIds.includes(p.id));
+  const getSelectedPath = () => state.selectedPathIds.length === 1 ? findPath(state.selectedPathIds[0]) : null;
+  const hasSelection = () => state.selectedPathIds.length > 0 || !!state.selectedKsd;
+
+  function findSegmentAt(p){
+    let best = null, bd = HIT.segment/state.zoom;
+    for(const path of getPagePaths()){
+      const pts = path.points;
+      for(let i=1;i<pts.length;i++){
+        const pr = projectOnSegment(p, pts[i-1], pts[i]);
+        if(pr.d < bd){ bd = pr.d; best = { path, segmentIndex:i-1, t:pr.t }; }
+      }
+    }
+    return best;
+  }
+  function findPointAt(path, p){
+    if(!path) return null;
+    const r = HIT.point/state.zoom;
+    for(let i=0;i<path.points.length;i++) if(Math.hypot(path.points[i].x-p.x, path.points[i].y-p.y) <= r) return i;
+    return null;
+  }
+  function hitKsdAt(p){
+    const pad = HIT.ksdPad/state.zoom, half = metersToPoints(KSD_LENGTH_M)/2 + pad, wid = metersToPoints(KSD_WIDTH_M)/2 + pad;
+    for(const path of getPagePaths()) for(const ksd of ksdsOf(path)){
+      const kp = getKsdPlacement(path, ksd); if(!kp) continue;
+      const dx=p.x-kp.x, dy=p.y-kp.y, c=Math.cos(kp.angle), s=Math.sin(kp.angle);
+      if(Math.abs(c*dx + s*dy) <= half && Math.abs(-s*dx + c*dy) <= wid) return { path, ksd };
+    }
+    return null;
+  }
+  function hitKsdCenterAt(p){
+    const r = HIT.ksdCenter/state.zoom;
+    for(const path of getPagePaths()) for(const ksd of ksdsOf(path)){
+      const kp = getKsdPlacement(path, ksd);
+      if(kp && Math.hypot(p.x-kp.x, p.y-kp.y) <= r) return { path, ksd };
+    }
+    return null;
+  }
+  // KSD ist greifbar, wenn er selbst oder sein Pfad ausgewählt ist
+  const isKsdGrabbable = hit => !!hit && ((state.selectedKsd && state.selectedKsd.pathId===hit.path.id && state.selectedKsd.ksdId===hit.ksd.id) || state.selectedPathIds.includes(hit.path.id));
+
+  const normRect = (a,b) => ({ x1:Math.min(a.x,b.x), y1:Math.min(a.y,b.y), x2:Math.max(a.x,b.x), y2:Math.max(a.y,b.y) });
+  const pointInRect = (p,r) => p.x>=r.x1 && p.x<=r.x2 && p.y>=r.y1 && p.y<=r.y2;
+  const ccw = (a,b,c) => (c.y-a.y)*(b.x-a.x) > (b.y-a.y)*(c.x-a.x);
+  const segmentsIntersect = (a,b,c,d) => ccw(a,c,d)!==ccw(b,c,d) && ccw(a,b,c)!==ccw(a,b,d);
+  function segmentInRect(a,b,r){
+    if(pointInRect(a,r) || pointInRect(b,r)) return true;
+    const tl={x:r.x1,y:r.y1}, tr={x:r.x2,y:r.y1}, br={x:r.x2,y:r.y2}, bl={x:r.x1,y:r.y2};
+    return segmentsIntersect(a,b,tl,tr) || segmentsIntersect(a,b,tr,br) || segmentsIntersect(a,b,br,bl) || segmentsIntersect(a,b,bl,tl);
+  }
+  function pathIntersectsRect(path, r){
+    const pts = path.points;
+    if(pts.length === 1) return pointInRect(pts[0], r);
+    for(let i=1;i<pts.length;i++) if(segmentInRect(pts[i-1], pts[i], r)) return true;
+    return false;
+  }
+
+  // ============================================================
+  //  Auswahl
+  // ============================================================
+  function clearSelection(){ state.selectedPathIds = []; state.selectedPointIndex = null; state.selectedKsd = null; }
+  function selectPaths(ids, {scroll=true}={}){
+    state.selectedPathIds = [...new Set(ids)]; state.selectedPointIndex = null; state.selectedKsd = null;
+    state.scrollToSelection = scroll; refresh(true);
+  }
+  const selectPath = id => selectPaths(id!=null ? [id] : []);
+  function togglePathSelection(id){
+    const ids = state.selectedPathIds.includes(id) ? state.selectedPathIds.filter(x => x!==id) : [...state.selectedPathIds, id];
+    selectPaths(ids);
+  }
+  const isAdditive = ev => ev.shiftKey || ev.metaKey || (!IS_MAC && ev.ctrlKey);
+  const pageIndexOf = id => getPagePaths().findIndex(p => p.id === id);
+
+  function selectPathFromList(id, index, ev){
+    if(state.mode !== 'select') setMode('select');     // laufender Pfad wird dabei gespeichert
+    if(ev.shiftKey && state.lastPathListIndex != null){
+      const a = Math.min(state.lastPathListIndex, index), b = Math.max(state.lastPathListIndex, index);
+      selectPaths(getPagePaths().slice(a, b+1).map(p => p.id), {scroll:false});
+    } else if(ev.ctrlKey || ev.metaKey){
+      togglePathSelection(id); state.lastPathListIndex = index;
+    } else {
+      selectPaths([id], {scroll:false}); state.lastPathListIndex = index;
+    }
+  }
+  function finishSelectionBox(box){
+    const r = normRect(box.start, box.end);
+    const ids = getPagePaths().filter(p => pathIntersectsRect(p, r)).map(p => p.id);
+    selectPaths(box.additive ? [...state.selectedPathIds, ...ids] : ids);
+  }
+
+  // ============================================================
+  //  Zeichnen & Bearbeiten
+  // ============================================================
+  function setMode(mode){
+    if(mode !== 'draw' && state.currentPath) finishPath();   // laufender Pfad wird beim Verlassen immer gespeichert
+    state.mode = mode;
+    state.ksdHover = null; state.pendingBlankPoint = null; state.drag = null;
+    if(mode !== 'draw') state.previewPoint = null;
+    if(mode === 'draw'){ state.selectedKsd = null; state.selectedPointIndex = null; }
+    if(mode === 'ksd') clearSelection();
+    refresh(true);
+  }
+  function startPath(p){
+    pushUndo(); clearSelection();
+    state.currentPath = { id:state.nextId++, page:state.pageNum, group:state.activeGroup, points:[p] };
+    refresh(true);
+  }
+  function addPoint(raw){
+    const pts = state.currentPath.points, last = pts[pts.length-1];
+    const snapped = snapPoint(last, raw);
+    if(!isInsideWorld(snapped) || Math.hypot(snapped.x-last.x, snapped.y-last.y) < .01) return;   // keine Null-Segmente
+    pushUndo(); pts.push(snapped); refresh();
+  }
+  function finishPath(){
+    if(!state.currentPath) return;
+    pushUndo();
+    if(state.currentPath.points.length > 1) state.paths.push(state.currentPath);
+    state.currentPath = null; state.previewPoint = null;
+    refresh(true);
+  }
+  function chooseGroup(id){
+    const cp = state.currentPath, sel = cp ? [] : getSelectedPaths();
+    if(cp ? cp.group !== id : sel.some(p => p.group !== id)) pushUndo();
+    if(cp) cp.group = id;                 // laufender Pfad übernimmt die neue Gruppe
+    else sel.forEach(p => p.group = id);  // markierte Pfade werden umgefärbt
+    state.activeGroup = id;
+    clearSelection(); setMode('draw');
+  }
+  function endToSelect(){ clearSelection(); setMode('select'); }
+  function deletePaths(ids){
+    if(!ids.length) return;
+    pushUndo();
+    state.paths = state.paths.filter(p => !ids.includes(p.id));
+    state.selectedPathIds = state.selectedPathIds.filter(id => !ids.includes(id));
+    state.selectedPointIndex = null;
+    if(state.selectedKsd && ids.includes(state.selectedKsd.pathId)) state.selectedKsd = null;
+    refresh(true);
+  }
+  function deleteLastPoint(){
+    if(state.selectedKsd){ deleteSelectedKsd(); return; }
+    if(state.currentPath){
+      pushUndo(); state.currentPath.points.pop();
+      if(!state.currentPath.points.length){ state.currentPath = null; state.previewPoint = null; }
+      refresh(); return;
+    }
+    deletePaths(state.selectedPathIds);
+  }
+
+  // ============================================================
+  //  PDF laden & rendern
+  // ============================================================
+  const isPdfFile = f => !!f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+
+  function confirmReplace(text){
+    return new Promise(resolve => {
+      el.confirmText.textContent = text;
+      el.confirmDialog.returnValue = '';
+      el.confirmDialog.addEventListener('close', () => resolve(el.confirmDialog.returnValue === 'ok'), {once:true});
+      el.confirmDialog.showModal();
+    });
+  }
+
+  async function loadPdf(file){
+    if(!file) return;
+    if(!isPdfFile(file)){ setStatusText('Nur PDF-Dateien können geladen werden'); return; }
+    const lib = await pdfjsReady; if(!lib) return;
+
+    const pathCount = state.paths.length + (state.currentPath ? 1 : 0);
+    if(pathCount){
+      const ksdCount = state.paths.reduce((s,p) => s + ksdsOf(p).length, 0);
+      const what = `${pathCount} ${pathCount===1?'Pfad':'Pfade'}` + (ksdCount ? ` und ${ksdCount} ${ksdCount===1?'KSD':'KSDs'}` : '');
+      const ok = await confirmReplace(`Beim Laden von „${file.name}“ werden ${what} gelöscht. Das lässt sich nicht rückgängig machen.`);
+      if(!ok) return;
+    }
+
+    setStatusText('PDF wird geladen …');
+    let pdf;
+    try {
+      pdf = await lib.getDocument({
+        data: await file.arrayBuffer(),
+        standardFontDataUrl: PDFJS_BASE + 'standard_fonts/'        // Ersatz für nicht eingebettete Standardschriften
+      }).promise;
+    }
+    catch(err){ console.error(err); setStatusText(`„${file.name}“ konnte nicht geöffnet werden`); return; }
+
+    hideDetail(); state.page = null;
+    state.pdf?.destroy();
+    Object.assign(state, {
+      pdf, pdfName:file.name, pageCount:pdf.numPages, pageNum:1,
+      paths:[], currentPath:null, previewPoint:null, nextId:1, nextKsdId:1, mode:'select',
+      ksdHover:null, lastPathListIndex:null, drag:null, pendingBlankPoint:null, undoStack:[], redoStack:[]
+    });
+    clearSelection();
+    el.pageSelect.replaceChildren(...Array.from({length:state.pageCount}, (_,i) => new Option(String(i+1), String(i+1))));
+    el.pageSelect.disabled = false;
+    await renderPage();
+  }
+
+  function pdfRenderScale(w, h){
+    // Grundbild nur für Zoom-/Verschiebe-Gesten; die Schärfe liefert die Vektor-Ebene
+    const wanted = Math.max(1.5, Math.min((window.devicePixelRatio||1)*1.5, 3));
+    return Math.max(.5, Math.min(wanted, Math.sqrt(MAX_CANVAS_PIXELS/(w*h)), MAX_CANVAS_SIDE/Math.max(w,h)));
+  }
+
+  // PDF-Seite als Hintergrund rendern; ein laufender Render wird bei schnellem Seitenwechsel abgebrochen
+  let renderSeq = 0;
+  async function renderPage(){
+    if(!state.pdf) return;
+    const seq = ++renderSeq;
+    state.renderTask?.cancel();
+    hideDetail();
+    const page = await state.pdf.getPage(state.pageNum);
+    if(seq !== renderSeq) return;
+    state.page = page;
+    const base = page.getViewport({scale:1});
+    const scale = pdfRenderScale(base.width, base.height);
+    state.viewport = { width:base.width, height:base.height };
+    el.pdfCanvas.width = Math.round(base.width*scale); el.pdfCanvas.height = Math.round(base.height*scale);
+    for(const node of [el.pdfCanvas, el.content]){ node.style.width = base.width+'px'; node.style.height = base.height+'px'; }
+    el.content.hidden = false; el.empty.hidden = true;
+    el.pageSelect.value = String(state.pageNum);
+    fitInitialView(); applyTransform(); renderStatus(); refresh(true);
+
+    const task = page.render({ canvasContext:ctxPdf, viewport:page.getViewport({scale}) });
+    state.renderTask = task;
+    try { await task.promise; }
+    catch(err){ if(err?.name !== 'RenderingCancelledException') console.error(err); }
+    finally { if(state.renderTask === task) state.renderTask = null; }
+  }
+  function goToPage(n){
+    state.pageNum = n; state.lastPathListIndex = null; state.ksdHover = null;
+    renderPage();
+  }
+  function changePage(n){
+    if(n === state.pageNum) return;
+    clearSelection(); setMode('select');   // laufender Pfad wird auf seiner Seite gespeichert
+    goToPage(n);
+  }
+
+  // ============================================================
+  //  Ansicht: Zoom & Verschieben
+  // ============================================================
+  function fitInitialView(){
+    const r = el.stage.getBoundingClientRect();
+    const z = Math.min((r.width-40)/state.viewport.width, (r.height-40)/state.viewport.height, 1.2);
+    state.zoom = Math.max(.15, z);
+    state.pan.x = (r.width - state.viewport.width*state.zoom)/2;
+    state.pan.y = (r.height - state.viewport.height*state.zoom)/2;
+  }
+  function applyTransform(){
+    el.content.style.transform = `translate(${state.pan.x}px,${state.pan.y}px) scale(${state.zoom})`;
+    positionDetail(); scheduleDetail();
+    refresh();
+  }
+
+  // ============================================================
+  //  Vektor-Ebene: sichtbarer Ausschnitt wird nach jeder Ansichtsänderung
+  //  direkt aus den PDF-Vektordaten in Bildschirmauflösung neu gezeichnet
+  // ============================================================
+  // Neu aufgebaut wird im nächsten Bild nach jeder Änderung. Läuft noch ein Aufbau, wird er fertig
+  // gezeigt und sofort mit dem neuesten Stand wiederholt – so bleibt die Darstellung beim Scrollen laufend aktuell.
+  let detailRaf = 0, detailTask = null, detailView = null, detailSeq = 0, detailBusy = false, detailDirty = false;
+  function hideDetail(){
+    cancelAnimationFrame(detailRaf); detailRaf = 0; detailDirty = false;
+    if(detailTask){ detailTask.cancel(); detailTask = null; }
+    detailSeq++; detailView = null; el.detailCanvas.hidden = true;
+  }
+  // Bis zum nächsten Neuzeichnen wandert das letzte scharfe Bild mit der Ansicht mit
+  function positionDetail(){
+    if(!detailView) return;
+    const k = state.zoom/detailView.zoom;
+    const tx = state.pan.x + (detailView.left - detailView.pan.x)*k;
+    const ty = state.pan.y + (detailView.top - detailView.pan.y)*k;
+    el.detailCanvas.style.transform = `translate(${tx}px,${ty}px) scale(${k})`;
+  }
+  function scheduleDetail(){
+    if(!state.page) return;
+    if(detailBusy){ detailDirty = true; return; }
+    if(!detailRaf) detailRaf = requestAnimationFrame(renderDetail);
+  }
+  async function renderDetail(){
+    detailRaf = 0;
+    const page = state.page; if(!page || !state.viewport.width) return;
+    detailBusy = true; detailDirty = false;
+    try { await renderDetailOnce(page); }
+    finally { detailBusy = false; }
+    if(detailDirty) scheduleDetail();
+  }
+  async function renderDetailOnce(page){
+    const r = el.stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, z = state.zoom, pan = {...state.pan};
+    // Sichtbarer Teil des Blatts in Geräte-Pixeln
+    const x0 = Math.max(0, Math.floor(pan.x*dpr)), y0 = Math.max(0, Math.floor(pan.y*dpr));
+    const x1 = Math.min(Math.ceil(r.width*dpr),  Math.ceil((pan.x + state.viewport.width*z)*dpr));
+    const y1 = Math.min(Math.ceil(r.height*dpr), Math.ceil((pan.y + state.viewport.height*z)*dpr));
+    if(x1 - x0 < 1 || y1 - y0 < 1){ hideDetail(); return; }
+    const off = document.createElement('canvas'); off.width = x1 - x0; off.height = y1 - y0;
+    const seq = ++detailSeq;
+    const task = page.render({
+      canvasContext:off.getContext('2d'),
+      viewport:page.getViewport({scale:z*dpr}),
+      transform:[1, 0, 0, 1, pan.x*dpr - x0, pan.y*dpr - y0]
+    });
+    detailTask = task;
+    try { await task.promise; }
+    catch(err){ if(err?.name !== 'RenderingCancelledException') console.error(err); return; }
+    finally { if(detailTask === task) detailTask = null; }
+    if(seq !== detailSeq || page !== state.page) return;
+    const c = el.detailCanvas;
+    c.width = off.width; c.height = off.height; c.getContext('2d').drawImage(off, 0, 0);
+    c.style.width = off.width/dpr + 'px'; c.style.height = off.height/dpr + 'px';
+    detailView = { zoom:z, pan, left:x0/dpr, top:y0/dpr };
+    c.hidden = false; positionDetail();
+  }
+  function screenToWorld(ev){
+    const r = el.stage.getBoundingClientRect();
+    return { x:(ev.clientX-r.left-state.pan.x)/state.zoom, y:(ev.clientY-r.top-state.pan.y)/state.zoom };
+  }
+  function setZoomAround(mx, my, z){
+    const wx = (mx-state.pan.x)/state.zoom, wy = (my-state.pan.y)/state.zoom;
+    state.zoom = z; state.pan.x = mx - wx*z; state.pan.y = my - wy*z;
+    applyTransform();
+  }
+  // ============================================================
+  //  Maßstab
+  // ============================================================
+  function setScale(){
+    const custom = el.scaleSelect.value === 'custom';
+    el.customScale.hidden = !custom;
+    state.scaleDenom = custom ? Math.max(1, Number(el.customScale.value) || 50) : Number(el.scaleSelect.value.split(':')[1]);
+    refresh(true);
+  }
+
+  // ============================================================
+  //  Anzeige aktualisieren (gebündelt pro Frame)
+  // ============================================================
+  let frame = 0, dirtyPanels = false;
+  function refresh(panels=false){
+    if(panels) dirtyPanels = true;
+    if(!frame) frame = requestAnimationFrame(flushFrame);
+  }
+  function flushFrame(){
+    frame = 0;
+    if(dirtyPanels){ dirtyPanels = false; updatePanels(); }
+    drawOverlay();
+  }
+
+  const statCells = [...document.querySelectorAll('[data-stat]')].map(cell => {
+    const [scope, ...keys] = cell.dataset.stat.split('.');
+    return { cell, scope, keys, format:FORMATTERS[cell.dataset.fmt || 'm'], last:null };
+  });
+  function updateStats(){
+    const stats = { page:computeStats(getPagePaths()), all:computeStats(state.paths) };
+    for(const s of statCells){
+      let v = stats[s.scope]; for(const k of s.keys) v = v[k];
+      const html = s.format(v);
+      if(html !== s.last){ s.cell.innerHTML = html; s.last = html; }
+    }
+  }
+  function updatePanels(){
+    updateStats(); renderPathList(); updateActiveGroupBadge(); updateStageCursor();
+  }
+
+  function updateActiveGroupBadge(){
+    const badge = el.activeGroupBadge, label = badge.querySelector('.label');
+    badge.dataset.mode = state.mode;
+    if(state.mode === 'select'){ badge.style.setProperty('--g', '#9ca3af'); label.textContent = 'Auswahl'; return; }
+    if(state.mode === 'ksd'){ badge.style.setProperty('--g', COLOR_OK); label.textContent = 'KSD setzen'; return; }
+    const g = groupById(state.currentPath?.group ?? state.activeGroup);
+    badge.style.setProperty('--g', g.color); label.textContent = g.name;
+  }
+
+  let lastListHtml = '';
+  function renderPathList(){
+    const pagePaths = getPagePaths(), sel = new Set(state.selectedPathIds);
+    el.pathCount.textContent = pagePaths.length;
+    const html = !pagePaths.length
+      ? `<div class="path-empty">${state.pdf ? 'Noch keine Pfade auf diesem Blatt. Rechtsklick auf den Plan, Gruppe wählen und Punkte setzen.' : 'Noch keine PDF geladen.'}</div>`
+      : pagePaths.map((p, i) => {
+          const g = groupById(p.group), n = ksdsOf(p).length;
+          return `<div class="path-item${sel.has(p.id)?' selected':''}" data-id="${p.id}" data-index="${i}" style="--c:${g.color}">`
+            + `<div><div class="pi-title"><span class="pi-num">#${i+1}</span> ${g.name}</div>`
+            + `<div class="pi-meta">${fmtMeters(netLength(p))}${n ? `<span class="pi-ksd">${n} KSD</span>` : ''}</div></div>`
+            + `<button class="mini" type="button" data-del="${p.id}">Löschen</button></div>`;
+        }).join('');
+    if(html !== lastListHtml){ el.pathList.innerHTML = html; lastListHtml = html; }
+    if(state.scrollToSelection){
+      state.scrollToSelection = false;
+      el.pathList.querySelector('.path-item.selected')?.scrollIntoView({block:'nearest'});
+    }
+  }
+
+  function setStatusText(text){ el.status.replaceChildren(Object.assign(document.createElement('span'), {className:'status-file', textContent:text})); }
+  function renderStatus(){
+    if(!state.pdf){ setStatusText('Keine PDF geladen'); return; }
+    const file = Object.assign(document.createElement('span'), {className:'status-file', textContent:state.pdfName, title:state.pdfName});
+    const page = Object.assign(document.createElement('span'), {className:'status-page', textContent:`Seite ${state.pageNum}/${state.pageCount}`});
+    el.status.replaceChildren(file, page);
+  }
+
+  let lastCursor = '';
+  function setCursor(c){ if(c !== lastCursor){ el.stage.style.cursor = c; lastCursor = c; } }
+  function updateStageCursor(p = state.lastClient ? screenToWorld(state.lastClient) : null){
+    const d = state.drag;
+    if(d && d.kind !== 'box') return setCursor('grabbing');
+    if(state.spaceDown && state.pdf) return setCursor('grab');
+    if(!state.pdf) return setCursor('default');
+    if(state.mode === 'draw') return setCursor('crosshair');
+    if(state.mode === 'ksd') return setCursor('copy');
+    if(!p || d) return setCursor('default');
+    if(findPointAt(getSelectedPath(), p) != null) return setCursor('grab');
+    if(isKsdGrabbable(hitKsdCenterAt(p))) return setCursor('grab');
+    if(hitKsdAt(p) || findSegmentAt(p)) return setCursor('pointer');
+    setCursor('default');
+  }
+
+  // ============================================================
+  //  Overlay zeichnen (Bildschirmraum: immer scharf, wenig Speicher)
+  // ============================================================
+  function resizeOverlay(){
+    const r = el.stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    state.dpr = dpr;
+    el.overlayCanvas.width = Math.round(r.width*dpr); el.overlayCanvas.height = Math.round(r.height*dpr);
+    el.overlayCanvas.style.width = r.width+'px'; el.overlayCanvas.style.height = r.height+'px';
+    drawOverlay(); scheduleDetail();
+  }
+
+  function drawOverlay(){
+    const ctx = ctxOv, dpr = state.dpr, z = state.zoom, px = 1/z;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0, 0, el.overlayCanvas.width, el.overlayCanvas.height);
+    if(!state.pdf || !state.viewport.width) return;
+    ctx.setTransform(dpr*z, 0, 0, dpr*z, dpr*state.pan.x, dpr*state.pan.y);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+    const ksdLen = metersToPoints(KSD_LENGTH_M), ksdW = metersToPoints(KSD_WIDTH_M);
+    const circle = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); };
+
+    const selPath = getSelectedPath();
+    const drawPath = (path, selected) => {
+      const g = groupById(path.group), pts = path.points; if(!pts.length) return;
+      // Linie (Weltmaß wie bisher, mit Mindeststärke beim Herauszoomen)
+      ctx.globalAlpha = selected ? 1 : .92;
+      ctx.strokeStyle = g.color;
+      ctx.lineWidth = Math.max(selected ? 2.4 : 1.65, (selected ? 2 : 1.2)*px);
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // KSD-Modus: Segment unter der Maus grün (frei) oder rot (kein Platz)
+      const hv = state.mode === 'ksd' && state.ksdHover && state.ksdHover.pathId === path.id ? state.ksdHover : null;
+      if(hv && pts[hv.segmentIndex+1]){
+        ctx.strokeStyle = hv.valid ? COLOR_OK : COLOR_BAD;
+        ctx.lineWidth = Math.max(2.6, 2.6*px);
+        ctx.beginPath(); ctx.moveTo(pts[hv.segmentIndex].x, pts[hv.segmentIndex].y); ctx.lineTo(pts[hv.segmentIndex+1].x, pts[hv.segmentIndex+1].y); ctx.stroke();
+      }
+
+      // KSD in realer Größe
+      for(const ksd of ksdsOf(path)){
+        const kp = getKsdPlacement(path, ksd); if(!kp) continue;
+        ctx.save(); ctx.translate(kp.x, kp.y); ctx.rotate(kp.angle);
+        ctx.fillStyle = g.color; ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = Math.max(.35, .6*px);
+        ctx.fillRect(-ksdLen/2, -ksdW/2, ksdLen, ksdW); ctx.strokeRect(-ksdLen/2, -ksdW/2, ksdLen, ksdW);
+        ctx.restore();
+        const isSel = state.selectedKsd && state.selectedKsd.pathId === path.id && state.selectedKsd.ksdId === ksd.id;
+        if(isSel || selected){   // Greifpunkt zum Verschieben
+          ctx.fillStyle = '#fff'; ctx.strokeStyle = g.color; ctx.lineWidth = 1.5*px;
+          circle(kp.x, kp.y, (isSel ? 5 : 3.5)*px); ctx.fill(); ctx.stroke();
+          if(isSel){ ctx.strokeStyle = '#17212b'; ctx.lineWidth = 1.2*px; circle(kp.x, kp.y, 7.5*px); ctx.stroke(); }
+        }
+      }
+
+      // Eckpunkte: ausgewählt = Griffe in fester Bildschirmgröße (passend zum Greifbereich)
+      if(selected){
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = g.color; ctx.lineWidth = 1.6*px;
+        pts.forEach((p, i) => {
+          circle(p.x, p.y, 4.2*px); ctx.fill(); ctx.stroke();
+          if(path === selPath && i === state.selectedPointIndex){ ctx.save(); ctx.strokeStyle = '#17212b'; ctx.lineWidth = 1.2*px; circle(p.x, p.y, 7*px); ctx.stroke(); ctx.restore(); }
+        });
+      } else {
+        ctx.fillStyle = g.color;
+        const r = Math.max(1.4, Math.min(3, 2.4*z))*px;
+        for(const p of pts){ circle(p.x, p.y, r); ctx.fill(); }
+      }
+    };
+
+    const pagePaths = getPagePaths(), sel = new Set(state.selectedPathIds);
+    for(const p of pagePaths) if(!sel.has(p.id)) drawPath(p, false);
+    for(const p of pagePaths) if(sel.has(p.id)) drawPath(p, true);   // Auswahl obenauf
+
+    // KSD-Vorschau an der Einfügeposition
+    const hv = state.mode === 'ksd' ? state.ksdHover : null;
+    const hvPath = hv && findPath(hv.pathId);
+    if(hvPath){
+      const kp = ksdPose(hvPath, hv.segmentIndex, hv.t);
+      if(kp){
+        ctx.save(); ctx.translate(kp.x, kp.y); ctx.rotate(kp.angle);
+        ctx.globalAlpha = .5; ctx.fillStyle = hv.valid ? COLOR_OK : COLOR_BAD; ctx.fillRect(-ksdLen/2, -ksdW/2, ksdLen, ksdW);
+        ctx.globalAlpha = 1; ctx.strokeStyle = hv.valid ? COLOR_OK : COLOR_BAD; ctx.lineWidth = 1.2*px; ctx.strokeRect(-ksdLen/2, -ksdW/2, ksdLen, ksdW);
+        ctx.restore();
+      }
+    }
+
+    // Auswahlrahmen
+    const box = state.drag?.kind === 'box' && state.drag.dragged ? state.drag : null;
+    if(box){
+      const r = normRect(box.start, box.end);
+      ctx.save(); ctx.setLineDash([5*px, 4*px]); ctx.strokeStyle = COLOR_MARQUEE; ctx.lineWidth = px; ctx.fillStyle = 'rgba(242,179,61,.12)';
+      ctx.fillRect(r.x1, r.y1, r.x2-r.x1, r.y2-r.y1); ctx.strokeRect(r.x1, r.y1, r.x2-r.x1, r.y2-r.y1); ctx.restore();
+    }
+
+    // Laufender Pfad mit gestrichelter Vorschau
+    const cp = state.currentPath;
+    if(cp){
+      drawPath(cp, true);
+      const pp = state.previewPoint, last = cp.points.at(-1);
+      if(pp && last){
+        // Strichmuster in Planmaßen wie die Linie selbst; greift beim Herauszoomen die Mindeststärke, wächst es proportional mit.
+        // Das Muster wird auf die Segmentlänge eingepasst: Anfang und Ende sind immer ein Strich, das Ende folgt so stets der Maus.
+        const color = groupById(cp.group).color;
+        const lw = Math.max(1.5, 1.4*px), dashScale = lw/1.5;
+        const dash = 7*dashScale, gap = 5*dashScale, L = Math.hypot(pp.x-last.x, pp.y-last.y);
+        const n = Math.max(1, Math.round((L + gap)/(dash + gap)));   // Anzahl Striche, deren Streckung am nächsten an 1 liegt
+        const k = L/(n*dash + (n-1)*gap);
+        ctx.save(); ctx.lineCap = 'butt'; ctx.strokeStyle = color; ctx.lineWidth = lw;
+        ctx.setLineDash(n > 1 ? [dash*k, gap*k] : []);              // kürzer als ein Strich: durchgezogen
+        ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(pp.x, pp.y); ctx.stroke();
+        // Endpunkt-Griff am Mauszeiger
+        ctx.setLineDash([]); ctx.globalAlpha = .85; ctx.fillStyle = '#fff'; ctx.lineWidth = 1.5*px;
+        circle(pp.x, pp.y, 3.6*px); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        drawMeasureLabel(ctx, cp, last, pp);
+      }
+    }
+  }
+
+  // Live-Maß am Mauszeiger: Segmentlänge und bisherige Pfadlänge
+  function drawMeasureLabel(ctx, cp, last, pp){
+    const seg = calculateSegmentLength(last, pp); if(seg < .005) return;
+    const t1 = fmtMeters(seg), t2 = `Pfad ${fmtMeters(rawLength(cp) + seg)}`;
+    const dpr = state.dpr, sx = pp.x*state.zoom + state.pan.x, sy = pp.y*state.zoom + state.pan.y;
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = '650 12px Archivo, system-ui, sans-serif'; const w1 = ctx.measureText(t1).width;
+    ctx.font = '500 11px Archivo, system-ui, sans-serif'; const w2 = ctx.measureText(t2).width;
+    const w = Math.max(w1, w2) + 18, h = 37, sw = el.overlayCanvas.width/dpr, sh = el.overlayCanvas.height/dpr;
+    let x = sx + 16, y = sy + 16;
+    if(x + w > sw - 6) x = sx - 16 - w;
+    if(y + h > sh - 6) y = sy - 16 - h;
+    ctx.fillStyle = 'rgba(23,33,43,.9)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 8) : ctx.rect(x, y, w, h); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '650 12px Archivo, system-ui, sans-serif'; ctx.fillText(t1, x+9, y+16);
+    ctx.fillStyle = 'rgba(255,255,255,.66)'; ctx.font = '500 11px Archivo, system-ui, sans-serif'; ctx.fillText(t2, x+9, y+30);
+    ctx.restore();
+  }
+
+  // ============================================================
+  //  Menüs (Auswertungen + Kontextmenü)
+  // ============================================================
+  const dropdowns = [...document.querySelectorAll('.dropdown-wrap')].map(wrap => ({ btn:wrap.querySelector('.dd-btn'), menu:wrap.querySelector('.dd-menu') }));
+  let openDropdown = null;
+
+  function positionDropdown(dd){
+    const r = dd.btn.getBoundingClientRect(), w = dd.menu.offsetWidth;
+    dd.menu.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8))) + 'px';
+    dd.menu.style.top = Math.round(r.bottom + 6) + 'px';
+  }
+  function closeDropdown(){
+    if(!openDropdown) return false;
+    openDropdown.menu.classList.remove('open');
+    openDropdown.btn.classList.remove('active-dropdown');
+    openDropdown.btn.setAttribute('aria-expanded', 'false');
+    openDropdown = null;
+    return true;
+  }
+  function toggleDropdown(dd){
+    const willOpen = openDropdown !== dd;
+    closeMenus();
+    if(!willOpen) return;
+    openDropdown = dd;
+    dd.menu.classList.add('open'); dd.btn.classList.add('active-dropdown'); dd.btn.setAttribute('aria-expanded', 'true');
+    positionDropdown(dd);
+  }
+  for(const dd of dropdowns){
+    dd.btn.addEventListener('pointerdown', ev => { if(ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation(); toggleDropdown(dd); });
+    dd.btn.addEventListener('click', ev => { ev.preventDefault(); if(ev.detail === 0) toggleDropdown(dd); });   // Tastatur (Enter)
+  }
+
+  function openContextMenu(ev){
+    ev.preventDefault();
+    closeDropdown();
+    const activeId = state.mode === 'draw' ? (state.currentPath?.group ?? state.activeGroup) : null;
+    el.ctxMenu.innerHTML =
+      GROUPS.map(g => `<button type="button" role="menuitem" class="ctx-item${g.id===activeId?' is-active':''}" data-group="${g.id}"><span class="dot" style="background:${g.color}"></span>${g.name}<span class="ctx-check"></span></button>`).join('')
+      + `<div class="ctx-sep"></div>`
+      + `<button type="button" role="menuitem" class="ctx-item${state.mode==='ksd'?' is-active':''}" data-action="ksd"><span class="ksd-glyph"></span>KSD setzen<span class="ctx-check"></span></button>`
+      + `<div class="ctx-sep"></div>`
+      + `<button type="button" role="menuitem" class="ctx-item danger" data-action="end">Abbrechen/Ende<kbd>Esc</kbd></button>`;
+    el.ctxMenu.hidden = false;
+    const w = el.ctxMenu.offsetWidth, h = el.ctxMenu.offsetHeight;
+    el.ctxMenu.style.left = Math.max(6, Math.min(ev.clientX, innerWidth - w - 6)) + 'px';
+    el.ctxMenu.style.top  = Math.max(6, Math.min(ev.clientY, innerHeight - h - 6)) + 'px';
+  }
+  function hideContextMenu(){ if(el.ctxMenu.hidden) return false; el.ctxMenu.hidden = true; return true; }
+  function closeMenus(){ const a = closeDropdown(), b = hideContextMenu(); return a || b; }
+
+  el.ctxMenu.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if(!b) return;
+    hideContextMenu();
+    if(b.dataset.group) chooseGroup(b.dataset.group);
+    else if(b.dataset.action === 'ksd') setMode('ksd');
+    else if(b.dataset.action === 'end') endToSelect();
+  });
+  el.ctxMenu.addEventListener('contextmenu', ev => ev.preventDefault());
+
+  // ============================================================
+  //  Zeiger-Ereignisse auf der Arbeitsfläche
+  // ============================================================
+  function blurFormControls(){ const a = document.activeElement; if(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) a.blur(); }
+
+  el.stage.addEventListener('pointerdown', ev => {
+    state.suppressNextClick = false; state.selectionDragged = false;
+    if(closeMenus()){ state.suppressNextClick = true; ev.preventDefault(); return; }
+    blurFormControls();
+    if(ev.button === 1 || (ev.button === 0 && state.spaceDown)){
+      ev.preventDefault();
+      state.drag = { kind:'pan', x:ev.clientX, y:ev.clientY, pan:{...state.pan} };
+      state.suppressNextClick = true;
+      el.stage.setPointerCapture(ev.pointerId); updateStageCursor(); return;
+    }
+    if(ev.button !== 0 || !state.pdf || (IS_MAC && ev.ctrlKey)) return;   // Ctrl-Klick am Mac = Kontextmenü
+    const p = screenToWorld(ev);
+    if(!isInsideWorld(p)){ clearSelection(); refresh(true); return; }
+
+    if(state.mode === 'draw'){ if(!state.currentPath) state.pendingBlankPoint = p; return; }
+    if(state.mode === 'ksd') return;
+
+    // Auswahlmodus
+    const additive = isAdditive(ev);
+    const sp = getSelectedPath();
+    const pi = additive ? null : findPointAt(sp, p);
+    if(pi != null){
+      state.drag = { kind:'point', pathId:sp.id, index:pi, snapshot:snapshot() };
+      state.selectedPointIndex = pi; state.suppressNextClick = true;
+      el.stage.setPointerCapture(ev.pointerId); updateStageCursor(p); refresh(); return;
+    }
+    const hc = hitKsdCenterAt(p);
+    if(!additive && isKsdGrabbable(hc)){
+      state.drag = { kind:'ksd', pathId:hc.path.id, ksdId:hc.ksd.id, snapshot:snapshot() };
+      state.selectedKsd = { pathId:hc.path.id, ksdId:hc.ksd.id }; state.suppressNextClick = true;
+      el.stage.setPointerCapture(ev.pointerId); updateStageCursor(p); refresh(true); return;
+    }
+    const hk = hitKsdAt(p);
+    if(!additive && hk){
+      clearSelection(); state.selectedKsd = { pathId:hk.path.id, ksdId:hk.ksd.id }; state.suppressNextClick = true;
+      refresh(true); return;
+    }
+    const hit = findSegmentAt(p);
+    if(hit){
+      state.suppressNextClick = true;
+      if(additive) togglePathSelection(hit.path.id); else selectPath(hit.path.id);
+      state.lastPathListIndex = pageIndexOf(hit.path.id);
+      return;
+    }
+    state.pendingBlankPoint = p;
+    state.drag = { kind:'box', start:p, end:p, dragged:false, additive };
+    el.stage.setPointerCapture(ev.pointerId);
+  });
+
+  // Undo-Schritt erst anlegen, wenn sich beim Ziehen wirklich etwas ändert
+  function commitDragSnapshot(d){ if(d.snapshot){ pushUndo(d.snapshot); d.snapshot = null; } }
+
+  el.stage.addEventListener('pointermove', ev => {
+    state.lastClient = { clientX:ev.clientX, clientY:ev.clientY };
+    const d = state.drag;
+    if(d?.kind === 'pan'){
+      state.pan.x = d.pan.x + (ev.clientX - d.x); state.pan.y = d.pan.y + (ev.clientY - d.y);
+      applyTransform(); return;
+    }
+    const p = screenToWorld(ev);
+    if(d?.kind === 'box'){
+      d.end = p;
+      if(!d.dragged && Math.hypot(p.x-d.start.x, p.y-d.start.y) > HIT.boxDrag/state.zoom) d.dragged = true;
+      if(d.dragged) refresh();
+      return;
+    }
+    if(d?.kind === 'ksd'){
+      const path = findPath(d.pathId), ksd = path && ksdsOf(path).find(k => k.id === d.ksdId);
+      const a = ksd && path.points[ksd.segmentIndex], b = ksd && path.points[ksd.segmentIndex+1];
+      if(a && b){
+        const pl = evaluateKsdPlacement(path, ksd.segmentIndex, projectOnSegment(p, a, b).t, ksd.id);
+        if(pl.valid && pl.t !== ksd.t){ commitDragSnapshot(d); ksd.t = pl.t; refresh(true); }
+      }
+      return;
+    }
+    if(d?.kind === 'point'){
+      const path = findPath(d.pathId);
+      if(path){
+        const np = snapMovedPoint(path, d.index, p), op = path.points[d.index];
+        if(Math.abs(np.x-op.x) > 1e-9 || Math.abs(np.y-op.y) > 1e-9){ commitDragSnapshot(d); path.points[d.index] = np; refresh(true); }
+      }
+      return;
+    }
+    if(state.mode === 'ksd'){ updateKsdHover(p); refresh(); updateStageCursor(p); return; }
+    if(state.mode === 'draw' && state.currentPath){ state.previewPoint = snapPoint(state.currentPath.points.at(-1), p); refresh(); return; }
+    updateStageCursor(p);
+  });
+
+  function endPointer(ev){
+    const d = state.drag; state.drag = null;
+    if(d?.kind === 'box'){
+      if(d.dragged){ finishSelectionBox(d); state.selectionDragged = true; }
+      state.pendingBlankPoint = null; refresh();
+    }
+    if(d?.kind === 'point'){ const path = findPath(d.pathId); if(path) clampKsds(path); refresh(true); }
+    if(d?.kind === 'ksd') refresh(true);
+    try { el.stage.releasePointerCapture(ev.pointerId); } catch {}
+    updateStageCursor();
+  }
+  el.stage.addEventListener('pointerup', endPointer);
+  el.stage.addEventListener('pointercancel', endPointer);
+  el.stage.addEventListener('pointerleave', () => {
+    state.lastClient = null;
+    if(state.ksdHover){ state.ksdHover = null; refresh(); }
+  });
+  el.stage.addEventListener('mousedown', ev => { if(ev.button === 1) ev.preventDefault(); });   // kein Auto-Scroll mit der Mitteltaste
+
+  el.stage.addEventListener('click', ev => {
+    if(state.suppressNextClick){ state.suppressNextClick = false; return; }
+    if(!state.pdf || ev.detail > 1 || ev.button !== 0 || state.spaceDown || (IS_MAC && ev.ctrlKey)) return;
+    const p = screenToWorld(ev);
+    if(state.mode === 'ksd'){ addKsdAt(p); return; }
+    if(state.selectionDragged){ state.selectionDragged = false; return; }
+    if(state.mode === 'select'){
+      if(!isAdditive(ev) && hasSelection()){ clearSelection(); refresh(true); }
+      state.pendingBlankPoint = null; return;
+    }
+    if(state.mode === 'draw'){
+      if(!state.currentPath){
+        const first = state.pendingBlankPoint; state.pendingBlankPoint = null;
+        if(first && isInsideWorld(first)) startPath(first);
+        return;
+      }
+      if(isInsideWorld(p)) addPoint(p);
+    }
+  });
+  el.stage.addEventListener('dblclick', ev => {
+    ev.preventDefault();
+    if(state.currentPath){ finishPath(); return; }
+    if(!state.pdf || state.mode !== 'select') return;
+    const hit = findSegmentAt(screenToWorld(ev));
+    if(hit){ selectPath(hit.path.id); openContextMenu(ev); }
+  });
+  el.stage.addEventListener('contextmenu', openContextMenu);
+
+  el.stage.addEventListener('wheel', ev => {
+    if(!state.pdf) return;
+    ev.preventDefault();
+    const r = el.stage.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    if(!ev.deltaY) return;
+    // Jeder Scroll-Schritt = eine feste Zoomstufe, sofort angewendet
+    const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, state.zoom*(ev.deltaY < 0 ? 1.14 : 1/1.14)));
+    if(z !== state.zoom) setZoomAround(mx, my, z);
+  }, {passive:false});
+
+  // ============================================================
+  //  Tastatur
+  // ============================================================
+  const isTypingTarget = t => t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable);
+  document.addEventListener('keydown', ev => {
+    if(el.confirmDialog.open) return;
+    if(isTypingTarget(ev.target)){ if(ev.key === 'Escape') ev.target.blur(); return; }
+    const mod = ev.ctrlKey || ev.metaKey, key = ev.key.toLowerCase();
+
+    if(ev.code === 'Space'){ ev.preventDefault(); if(!state.spaceDown){ state.spaceDown = true; updateStageCursor(); } return; }
+    if(ev.key === 'Escape'){
+      ev.preventDefault();
+      if(closeMenus()) return;
+      endToSelect(); return;
+    }
+    if(ev.key === 'Enter'){
+      if(state.currentPath){ ev.preventDefault(); finishPath(); }   // wie Doppelklick: im Zeichenmodus bleiben
+      return;
+    }
+    if(ev.key === 'Backspace' || ev.key === 'Delete'){ ev.preventDefault(); deleteLastPoint(); return; }
+    if(mod && key === 'z'){ ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+    if(mod && key === 'y'){ ev.preventDefault(); redo(); }
+  });
+  document.addEventListener('keyup', ev => {
+    if(ev.code === 'Space' && !isTypingTarget(ev.target)){ ev.preventDefault(); state.spaceDown = false; updateStageCursor(); }
+  });
+  window.addEventListener('blur', () => { state.spaceDown = false; updateStageCursor(); });
+
+  // Klick auf Schaltflächen soll den Fokus nicht stehlen (sonst lösen Leertaste/Enter sie erneut aus)
+  document.addEventListener('mousedown', ev => { if(ev.target.closest('button') && !ev.target.closest('dialog')) ev.preventDefault(); });
+  // Klick außerhalb schließt offene Menüs
+  document.addEventListener('pointerdown', ev => {
+    if(openDropdown && !openDropdown.menu.contains(ev.target) && !openDropdown.btn.contains(ev.target)) closeDropdown();
+    if(!el.ctxMenu.hidden && !el.ctxMenu.contains(ev.target)) hideContextMenu();
+  });
+
+  // ============================================================
+  //  Seitenleiste, Fußleiste, Datei-Ablage
+  // ============================================================
+  el.pathList.addEventListener('click', ev => {
+    const del = ev.target.closest('[data-del]');
+    if(del){ deletePaths([Number(del.dataset.del)]); return; }   // löscht genau diese Zeile
+    const item = ev.target.closest('.path-item');
+    if(item) selectPathFromList(Number(item.dataset.id), Number(item.dataset.index), ev);
+  });
+
+  el.btnPdf.addEventListener('click', () => el.pdfInput.click());
+  el.pdfInput.addEventListener('change', ev => { const f = ev.target.files[0]; ev.target.value = ''; loadPdf(f); });
+  el.pageSelect.addEventListener('change', () => changePage(Number(el.pageSelect.value)));
+  el.scaleSelect.addEventListener('change', () => { setScale(); if(!el.customScale.hidden){ el.customScale.focus(); el.customScale.select(); } });
+  el.customScale.addEventListener('input', setScale);
+
+  let dragDepth = 0;
+  const hasFiles = ev => [...(ev.dataTransfer?.types || [])].includes('Files');
+  el.stage.addEventListener('dragenter', ev => { if(!hasFiles(ev)) return; ev.preventDefault(); dragDepth++; el.stage.classList.add('dragover'); });
+  el.stage.addEventListener('dragover', ev => { if(!hasFiles(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; });
+  el.stage.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth-1); if(!dragDepth) el.stage.classList.remove('dragover'); });
+  el.stage.addEventListener('drop', ev => {
+    ev.preventDefault(); dragDepth = 0; el.stage.classList.remove('dragover');
+    const files = [...ev.dataTransfer.files];
+    const file = files.find(isPdfFile);
+    if(file) loadPdf(file); else if(files.length) setStatusText('Bitte eine PDF-Datei ablegen');
+  });
+
+  new ResizeObserver(() => { resizeOverlay(); if(openDropdown) positionDropdown(openDropdown); }).observe(el.stage);
+  window.addEventListener('resize', () => { if(openDropdown) positionDropdown(openDropdown); if((window.devicePixelRatio||1) !== state.dpr) resizeOverlay(); });
+
+  // Start
+  setScale(); renderStatus(); resizeOverlay(); refresh(true);
+
+  // Installierte App: PDF per „Öffnen mit …“ direkt laden
+  if('launchQueue' in window){
+    window.launchQueue.setConsumer(async params => {
+      const handle = params.files?.[0];
+      if(handle) loadPdf(await handle.getFile());
+    });
+  }
+
+  // Offline-Fähigkeit (PWA)
+  if('serviceWorker' in navigator && location.protocol !== 'file:'){
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service Worker nicht registriert:', err));
+  }
+</script>
+</body>
+</html>
